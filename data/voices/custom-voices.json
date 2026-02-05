@@ -1,0 +1,10 @@
+[
+  {
+    "id": "custom-1770308510642",
+    "name": "Boss Marc",
+    "description": "A Tagalog Voice of Boss Marc",
+    "type": "instant-clone",
+    "createdAt": "2026-02-05T16:21:50.642Z",
+    "sampleFile": "recorded-voice.webm"
+  }
+]

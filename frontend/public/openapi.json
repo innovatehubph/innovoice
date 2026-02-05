@@ -1,0 +1,702 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "InnoVoice API",
+    "description": "AI-powered voice synthesis and chat API. Convert text to natural speech using 66+ voices across 15 languages.",
+    "version": "1.0.0",
+    "contact": {
+      "name": "InnovateHub",
+      "url": "https://innovatehub.site"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://voice.innovatehub.site/api",
+      "description": "Production Server"
+    },
+    {
+      "url": "http://localhost:5012/api",
+      "description": "Local Development"
+    }
+  ],
+  "tags": [
+    { "name": "TTS", "description": "Text-to-Speech synthesis" },
+    { "name": "Voices", "description": "Voice management" },
+    { "name": "Chat", "description": "AI chat with optional voice" },
+    { "name": "Agents", "description": "Custom AI agents" },
+    { "name": "Settings", "description": "Configuration" }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Health Check",
+        "responses": {
+          "200": {
+            "description": "Service is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "ok" },
+                    "service": { "type": "string", "example": "InnoVoice API" },
+                    "version": { "type": "string", "example": "1.0.0" },
+                    "timestamp": { "type": "string", "format": "date-time" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tts/synthesize": {
+      "post": {
+        "tags": ["TTS"],
+        "summary": "Synthesize Speech",
+        "description": "Convert text to speech audio. Supports unlimited text length with automatic chunking.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["text"],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "Text to synthesize (unlimited length)",
+                    "example": "Hello! Welcome to InnoVoice."
+                  },
+                  "voice": {
+                    "type": "string",
+                    "default": "Dennis",
+                    "description": "Voice ID to use",
+                    "example": "Dennis"
+                  },
+                  "model": {
+                    "type": "string",
+                    "default": "inworld-tts-1",
+                    "enum": ["inworld-tts-1", "inworld-tts-1-max"]
+                  },
+                  "temperature": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2,
+                    "default": 1.1,
+                    "description": "Voice expressiveness (0.0-2.0)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Audio synthesized successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TTSResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tts/batch": {
+      "post": {
+        "tags": ["TTS"],
+        "summary": "Batch Synthesize",
+        "description": "Convert multiple texts to speech in parallel",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["texts"],
+                "properties": {
+                  "texts": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "example": ["First sentence.", "Second sentence."]
+                  },
+                  "voice": { "type": "string", "default": "Dennis" },
+                  "model": { "type": "string", "default": "inworld-tts-1" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Batch processed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "total": { "type": "integer" },
+                    "successful": { "type": "integer" },
+                    "failed": { "type": "integer" },
+                    "results": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/BatchResult" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tts/voices": {
+      "get": {
+        "tags": ["TTS"],
+        "summary": "List Voices",
+        "description": "Get all available TTS voices",
+        "responses": {
+          "200": {
+            "description": "Voice list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "count": { "type": "integer", "example": 66 },
+                    "voices": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Voice" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tts/models": {
+      "get": {
+        "tags": ["TTS"],
+        "summary": "List TTS Models",
+        "responses": {
+          "200": {
+            "description": "Model list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "models": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string" },
+                          "name": { "type": "string" },
+                          "provider": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tts/markups": {
+      "get": {
+        "tags": ["TTS"],
+        "summary": "Audio Markups Reference",
+        "description": "Get available emotion and delivery style markups",
+        "responses": {
+          "200": {
+            "description": "Markup reference",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "emotions": { "type": "array", "items": { "type": "string" } },
+                    "deliveryStyles": { "type": "array", "items": { "type": "string" } },
+                    "nonVerbal": { "type": "array", "items": { "type": "string" } },
+                    "examples": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/voices": {
+      "get": {
+        "tags": ["Voices"],
+        "summary": "Get All Voices (Detailed)",
+        "description": "Get built-in, custom, and ElevenLabs voices",
+        "responses": {
+          "200": {
+            "description": "Voice categories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "builtIn": { "type": "array", "items": { "$ref": "#/components/schemas/Voice" } },
+                    "custom": { "type": "array", "items": { "$ref": "#/components/schemas/Voice" } },
+                    "elevenlabs": { "type": "array", "items": { "$ref": "#/components/schemas/Voice" } },
+                    "total": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/voices/preview": {
+      "post": {
+        "tags": ["Voices"],
+        "summary": "Preview Voice",
+        "description": "Get audio preview of a voice (returns MP3)",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "voice": { "type": "string", "example": "Sarah" },
+                  "text": { "type": "string", "example": "Hello, this is a preview." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Audio file",
+            "content": {
+              "audio/mpeg": {
+                "schema": { "type": "string", "format": "binary" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/voices/clone": {
+      "post": {
+        "tags": ["Voices"],
+        "summary": "Clone Voice",
+        "description": "Clone a voice using ElevenLabs (requires API key)",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["audio", "name"],
+                "properties": {
+                  "audio": { "type": "string", "format": "binary" },
+                  "name": { "type": "string" },
+                  "description": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Voice cloned" }
+        }
+      }
+    },
+    "/chat": {
+      "post": {
+        "tags": ["Chat"],
+        "summary": "Text Chat",
+        "description": "Chat with AI (requires LLM configuration)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "description": "Simple message format",
+                    "example": "Hello, how are you?"
+                  },
+                  "messages": {
+                    "type": "array",
+                    "description": "Full messages array format",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "role": { "type": "string", "enum": ["system", "user", "assistant"] },
+                        "content": { "type": "string" }
+                      }
+                    }
+                  },
+                  "temperature": { "type": "number", "default": 0.7 },
+                  "maxTokens": { "type": "integer", "default": 1000 },
+                  "systemPrompt": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Chat response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "response": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat/voice": {
+      "post": {
+        "tags": ["Chat"],
+        "summary": "Voice Chat",
+        "description": "Chat with AI and get voice response (LLM + TTS)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": { "type": "string", "example": "Tell me a joke" },
+                  "voice": { "type": "string", "default": "Dennis" },
+                  "systemPrompt": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Voice response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "text": { "type": "string" },
+                    "voice": { "type": "string" },
+                    "audio": {
+                      "type": "object",
+                      "properties": {
+                        "filename": { "type": "string" },
+                        "url": { "type": "string" },
+                        "size": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat/agent": {
+      "post": {
+        "tags": ["Agents"],
+        "summary": "Create Agent",
+        "description": "Create a custom AI agent with personality",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "personality"],
+                "properties": {
+                  "name": { "type": "string", "example": "Tech Support Bot" },
+                  "personality": { "type": "string", "example": "You are a friendly tech support assistant." },
+                  "voice": { "type": "string", "default": "Dennis" },
+                  "knowledgeBase": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Agent created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "agent": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "string" },
+                        "name": { "type": "string" },
+                        "voice": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat/agent/{agentId}": {
+      "post": {
+        "tags": ["Agents"],
+        "summary": "Chat with Agent",
+        "parameters": [
+          {
+            "name": "agentId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["message"],
+                "properties": {
+                  "message": { "type": "string" },
+                  "withVoice": { "type": "boolean", "default": false }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Agent response" }
+        }
+      }
+    },
+    "/chat/agents": {
+      "get": {
+        "tags": ["Agents"],
+        "summary": "List Agents",
+        "responses": {
+          "200": {
+            "description": "Agent list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "agents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "string" },
+                          "name": { "type": "string" },
+                          "voice": { "type": "string" },
+                          "createdAt": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings/llm": {
+      "get": {
+        "tags": ["Settings"],
+        "summary": "Get LLM Configuration",
+        "responses": {
+          "200": {
+            "description": "LLM config status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "configured": { "type": "boolean" },
+                    "config": { "type": "object", "nullable": true }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Settings"],
+        "summary": "Configure LLM",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["provider", "apiKey", "model"],
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": ["openai", "anthropic", "openrouter", "custom"]
+                  },
+                  "apiKey": { "type": "string" },
+                  "model": { "type": "string" },
+                  "baseUrl": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Configuration saved" }
+        }
+      }
+    },
+    "/settings/llm/models": {
+      "get": {
+        "tags": ["Settings"],
+        "summary": "Get Available LLM Providers",
+        "responses": {
+          "200": { "description": "Provider list with models" }
+        }
+      }
+    },
+    "/settings/elevenlabs": {
+      "get": {
+        "tags": ["Settings"],
+        "summary": "Get ElevenLabs Status",
+        "responses": {
+          "200": { "description": "ElevenLabs config status" }
+        }
+      },
+      "post": {
+        "tags": ["Settings"],
+        "summary": "Configure ElevenLabs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["apiKey"],
+                "properties": {
+                  "apiKey": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Configuration saved" }
+        }
+      }
+    },
+    "/llm/completions": {
+      "post": {
+        "tags": ["Chat"],
+        "summary": "OpenAI-Compatible Completions",
+        "description": "OpenAI-compatible chat completions endpoint",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["messages"],
+                "properties": {
+                  "messages": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "role": { "type": "string" },
+                        "content": { "type": "string" }
+                      }
+                    }
+                  },
+                  "temperature": { "type": "number" },
+                  "max_tokens": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "OpenAI-compatible response" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "TTSResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "text": { "type": "string" },
+          "voice": { "type": "string" },
+          "model": { "type": "string" },
+          "audio": {
+            "type": "object",
+            "properties": {
+              "filename": { "type": "string" },
+              "url": { "type": "string" },
+              "size": { "type": "integer" },
+              "format": { "type": "string" }
+            }
+          }
+        }
+      },
+      "Voice": {
+        "type": "object",
+        "properties": {
+          "voiceId": { "type": "string" },
+          "displayName": { "type": "string" },
+          "description": { "type": "string" },
+          "languages": { "type": "array", "items": { "type": "string" } },
+          "isCustom": { "type": "boolean" }
+        }
+      },
+      "BatchResult": {
+        "type": "object",
+        "properties": {
+          "index": { "type": "integer" },
+          "text": { "type": "string" },
+          "success": { "type": "boolean" },
+          "audio": {
+            "type": "object",
+            "properties": {
+              "filename": { "type": "string" },
+              "url": { "type": "string" },
+              "size": { "type": "integer" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

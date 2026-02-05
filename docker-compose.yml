@@ -1,0 +1,66 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: innovoice-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: innovoice
+      POSTGRES_PASSWORD: innovoice_secret_2026
+      POSTGRES_DB: innovoice
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U innovoice"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: innovoice-backend
+    restart: unless-stopped
+    environment:
+      - PORT=5012
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://innovoice:innovoice_secret_2026@postgres:5432/innovoice
+      - JWT_SECRET=innovoice_jwt_secret_2026_super_secure_key
+      - INWORLD_API_KEY=${INWORLD_API_KEY}
+      - INWORLD_JWT_KEY=${INWORLD_JWT_KEY}
+      - INWORLD_JWT_SECRET=${INWORLD_JWT_SECRET}
+      # NexusPay/DirectPay credentials
+      - NEXUSPAY_BASE_URL=https://nexuspay.cloud/api
+      - NEXUSPAY_USERNAME=bossmarc
+      - NEXUSPAY_PASSWORD=4kSMNf4mfnNFm7H3
+      - NEXUSPAY_MERCHANT_ID=u89aHfkyPCvMtV5Y
+      - NEXUSPAY_KEY=egx6UHuDXEwcoWdG
+      - NEXUSPAY_WEBHOOK_SECRET=webhook_68a70603005bae9ad309b03046b10f14
+      - APP_URL=https://voice.innovatehub.site
+    ports:
+      - "5012:5012"
+    volumes:
+      - ./data/audio:/app/data/audio
+      - ./data/voices:/app/data/voices
+      - ./data/agents:/app/data/agents
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: https://voice.innovatehub.site/api
+    container_name: innovoice-frontend
+    restart: unless-stopped
+    ports:
+      - "3102:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

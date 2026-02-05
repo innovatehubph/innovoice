@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  passwordHash  String    @map("password_hash")
+  name          String?
+  role          Role      @default(USER)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  subscription  Subscription?
+  apiKeys       ApiKey[]
+  transactions  Transaction[]
+  usageLogs     UsageLog[]
+
+  @@map("users")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model Subscription {
+  id            String    @id @default(uuid())
+  userId        String    @unique @map("user_id")
+  plan          Plan      @default(FREE)
+  status        SubStatus @default(ACTIVE)
+  charsUsed     Int       @default(0) @map("chars_used")
+  charsLimit    Int       @default(10000) @map("chars_limit")
+  periodStart   DateTime  @default(now()) @map("period_start")
+  periodEnd     DateTime  @map("period_end")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
+
+enum Plan {
+  FREE
+  STARTER
+  PRO
+  ENTERPRISE
+}
+
+enum SubStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+  PENDING
+}
+
+model ApiKey {
+  id            String    @id @default(uuid())
+  userId        String    @map("user_id")
+  name          String    @default("Default API Key")
+  keyPrefix     String    @map("key_prefix")
+  keyHash       String    @map("key_hash")
+  lastUsedAt    DateTime? @map("last_used_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  usageLogs     UsageLog[]
+
+  @@map("api_keys")
+}
+
+model Transaction {
+  id              String    @id @default(uuid())
+  userId          String    @map("user_id")
+  type            TxType
+  plan            Plan?
+  amount          Float
+  currency        String    @default("PHP")
+  status          TxStatus  @default(PENDING)
+  directpayRef    String?   @unique @map("directpay_ref")
+  directpayLink   String?   @map("directpay_link")
+  metadata        Json?
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("transactions")
+}
+
+enum TxType {
+  SUBSCRIPTION
+  TOPUP
+  REFUND
+}
+
+enum TxStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  CANCELLED
+}
+
+model UsageLog {
+  id            String    @id @default(uuid())
+  userId        String    @map("user_id")
+  apiKeyId      String?   @map("api_key_id")
+  endpoint      String
+  charsUsed     Int       @map("chars_used")
+  voiceId       String?   @map("voice_id")
+  success       Boolean   @default(true)
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  apiKey        ApiKey?   @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("usage_logs")
+}
+
+model SystemSettings {
+  id            String    @id @default("default")
+  paymentEnv    PaymentEnv @default(SANDBOX) @map("payment_env")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  updatedBy     String?   @map("updated_by")
+
+  @@map("system_settings")
+}
+
+enum PaymentEnv {
+  SANDBOX
+  PRODUCTION
+}
